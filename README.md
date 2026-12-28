@@ -44,3 +44,41 @@ The local tools are Python 3.9 or later, Apple command line developer tools, FFm
 | Collaboration | Merged PRs are authored by the account and selected by merge time. Reviews use submission time, including comment-only reviews. Direct comments use creation time on issues and PRs, excluding inline review comments. These are search-visible results. A plus sign denotes a known incomplete result, including inaccessible threads or the search cap. |
 
 Organization, history, and collaboration figures can overlap each other and the calendar. They are never added to the headline. Monthly counts are in `outputs/monthly.csv`. The live workflow reads metadata and does not modify GitHub. The film contains private activity in aggregate, so review it before publishing.
+
+## A decade in code · 2017–2026
+
+Run `python3 -B evolution.py` from this project on macOS. It uses the latest completed local evolution cache automatically. If none exists, the initial collection uses authenticated GitHub metadata and transient single-branch Git repositories. It requires the same tools as the annual film plus Git. The 90-second score is the original `assets/evolution.wav`. No software is installed. A fresh folder is created for each completed replay, preserving the previous one.
+
+| Task | Command |
+| --- | --- |
+| Render the latest data offline | `python3 -B evolution.py` once the first run is complete |
+| Replay the first saved decade | `python3 -B evolution.py --cache /Users/Shared/Codex/year-in-code-evolution-2017-2026-github-to-film` |
+| Refresh the last year and cross-year histories | `python3 -B evolution.py --refresh` |
+| Continue interrupted data collection | Pass the incomplete run directory to `python3 -B evolution.py --resume` |
+
+The command reads the saved CSVs directly on replay. The only live operation during a refresh is authenticated read access. A refresh reuses previous annual profile, repository and organization tables, updates 2026, and rescans cross-year PR, comment and file histories. It uses the current UTC time, capped at the end of 2026. Private metadata and actual names stay outside Git. Keep the same authenticated account when refreshing an existing cache.
+
+### Reading the results
+
+- **Watch** `outputs/evolution-2017-2026.mp4` for the comparison. The film uses stable aliases. It includes aggregate private activity.
+- **Explore** `outputs/explorer.html` locally in a browser. Choose a year, select the full period, sort columns, search, reveal names or include bots. The HTML contains the real names behind the toggle. Treat it and the CSV directory as private.
+- **Analyze** `outputs/annual.csv`, `monthly.csv`, `languages.csv`, `rankings.csv` and `all_time.csv`. A score shared by multiple entities produces tied ranks. The animation uses one representative in case of a tie. Local lookup files under `inputs/` map aliases to names.
+- **Reproduce** the run using its own `inputs/source` copy and the cache command. The run README describes the cutoff, inputs, tools, verification and output files. CSV tables are UTF-8 with headers. The MP4, tables and HTML are generated artifacts and are ignored or kept outside the checkout.
+
+### Comparing years consistently
+
+**Profile activity.** Each year's total is the sum of GitHub's daily contribution calendar. Days with at least one contribution are active. Restricted counts enter the calendar once. The positive difference between the calendar and the known categories is recorded separately. Profile dates follow GitHub's rules. All API intervals are inclusive and use UTC boundaries.
+
+**Repositories and organizations.** Each attributable commit, opened PR, opened issue and credited review counts once. The organization score sums the same four fields for repositories under that current owner, including organizations in which the account is not a member. The number of contributions inside today's memberships is a separate measure. Anonymous restricted credits cannot be assigned to projects. The collector splits periods that exceed the 100-repository API limit.
+
+**Language mix.** Three different views answer different questions.
+
+1. Primary-language share divides credited commits in repositories currently labeled with that language by all detailed commit credits that year. One credited commit has at most one primary label. The race animates the leading entries, with interpolation between annual observations.
+2. Language tags describe the present contents of repositories with commit credit that year. One repository can have many tags. A tag alone is insufficient evidence of an edit by the viewer.
+3. File changes count a path once per non-merge commit in each scanned repository. The scan covers repositories with public commit credit and currently accessible private repositories. It matches author email exactly against the local Git identity, the public GitHub address if available and GitHub's no-reply formats. It uses UTC committer year and currently reachable default-branch history. A change to multiple files can have more weight than a single-file edit. The same change may occur in several forks. Copies and renames can count under multiple paths. Commit counts per language can overlap. There is no inference about proficiency or lines of code.
+
+The file classifier uses extensions, special filenames and repository language tags for selected ambiguous extensions. It separates code and build tools, markup, data, documentation, unknown and excluded paths. It cannot detect every generated file, embedded language, old email or deleted branch. Git fetches use blob filters without a checkout. If a history is too large or unavailable, file lists can be recovered from GitHub's commit API, narrowing to windows around credited days when needed. `file_coverage.csv` records the scan status.
+
+**Collaboration.** For each account, count distinct PRs opened by the viewer in the year on which that account submitted a review or posted a top-level comment in that same year. A person commenting five times on a PR receives one credit. The review and comment columns can overlap. The GitHub account type and bot naming conventions distinguish known bots. Deleted or unavailable accounts are counted as unknown events. PRs received from other authors and inline comments alone are outside this ranking. Outgoing reviews, direct issue/PR comments and merge timestamps are counted separately. Merged PRs can have been opened in earlier years.
+
+Current repository ownership, primary languages and visibility can change after the observation period. Saved snapshots preserve the observed values for reproducible comparison. Only code, documentation and original sound recordings belong in the repository.
