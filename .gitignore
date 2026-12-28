@@ -1651,3 +1651,19 @@ http-client.private.env.json
 !.zed/settings.json
 !.zed/tasks.json
 !.zed/debug.json
+
+# Year in Code · keep personal data, render outputs and Sound state local.
+*.mp4
+*.mov
+*.webm
+*.dat
+*.latents
+*.csv
+*.sqlite*
+*.db
+*.db-*
+/runs/
+/outputs/
+/inputs/
+/cache/
+/film
