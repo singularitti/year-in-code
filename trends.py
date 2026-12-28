@@ -164,3 +164,39 @@ def summarize(src:Path, out:Path):
     table(out/'all_time.csv',overall)
     table(out/'film.csv',film)
     return annual
+
+
+def named_leaders(src: Path, out: Path):
+    """Resolve aliases only for explicitly requested, local private exports."""
+    if any(folder.stat().st_mode & 0o077 for folder in (src, out)):
+        raise ValueError('Named exports require owner-only directories.')
+    groups = ('repo', 'org', 'private', 'partner')
+    lookup = {}
+    for group in groups:
+        field = 'account' if group == 'partner' else 'name'
+        lookup[group] = {r['alias']:r[field] for r in read(src/f'{group}_lookup.csv')}
+    lookup['bot'] = lookup['partner']
+    winners = defaultdict(list)
+    for base in ('rankings', 'all_time'):
+        rows = []
+        for row in read(out/f'{base}.csv'):
+            kind = row['kind']
+            label = lookup[kind][row['alias']]
+            if not label or any(c in label for c in ',\n\r\t'):
+                raise ValueError('Unsupported name in the cached lookup.')
+            if kind in ('partner','bot'):
+                label = '@'+label
+            rows.append({**row, 'name':label})
+            if row['rank']=='1':
+                winners[row.get('year','all'),kind].append((label,row['score']))
+        table(out/f'named_{base}.csv',rows)
+
+    labels = []
+    for year in [str(y) for y in range(2017,2027)]+['all']:
+        row = {'year':year}
+        for group in groups:
+            leaders = winners[year,group]
+            row[group] = '  /  '.join(label for label,_ in leaders) or '—'
+            row[group+'_score'] = leaders[0][1] if leaders else 0
+        labels.append(row)
+    table(out/'named_leaders.csv',labels)

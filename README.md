@@ -1,5 +1,13 @@
 # Year in Code
 
+## Private replay with repository and account names
+
+Use `python3 -B evolution.py --private` with an existing completed decade cache. Select a particular saved run with `--cache`. This mode verifies the cached CSVs and soundtrack against the original manifest, refuses live collection and keeps the original export intact. It creates a separate owner-only run under `/Users/Shared/Codex`. The ordinary film keeps its masked labels.
+
+Keep the private film and named tables on your machine. The display uses full repository paths, including private projects, and actual organization and collaborator handles. The default-branch private ranking uses matched non-merge commits. Project and organization rankings use attributable profile credits. All tied first places remain in the named tables.
+
+The private edition includes an AI review scene and `outputs/ai_review.html` with the underlying `ai_review.csv`. It counts PRs opened by the account that received a same-year review from either of two identified bots. The cached per-account totals lack PR-level joins, so the report bounds the union instead of assuming disjoint coverage. These records cannot establish how much code was written with assistance or allocate reviews to individual projects.
+
 Generate a one-minute animated recap of a GitHub contribution calendar. The film uses a 3D calendar, a daily histogram, a dot for each profile contribution, and a separate look at collaboration, organizations, private history, and languages. All labels and numbers come from local aggregates. No repository, organization, account, or contributor names appear in the movie.
 
 ## Refresh the 2026 film

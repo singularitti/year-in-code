@@ -42,11 +42,19 @@ vector<Row> csvRows(string path) {
 
 struct Decade:Canvas {
     Year y[N]{};
+    struct Leader {
+        string repo,org,privateRepo,partner;
+        int repoScore,orgScore,privateScore,partnerScore;
+    };
+    struct Review { int prs,copilot,rabbit,lower,upper; };
+    bool named;
+    Leader namesByYear[N+1]{};
+    Review reviews[N]{};
     Counts edits;
     vector<string> codes;
     int peak=0,highJulia=0,highPartner=0,sum=0;
     double t=0;
-    explicit Decade(string dir){
+    explicit Decade(string dir,bool showNames):named(showNames){
         auto annual=csvRows(dir+"/film.csv");
         if(annual.size()!=N)throw runtime_error("Expected ten complete annual data rows");
         for(int i=0;i<N;i++){
@@ -60,6 +68,22 @@ struct Decade:Canvas {
             if(y[i].total>y[peak].total)peak=i;
             if(y[i].people>y[highPartner].people)highPartner=i;
         }
+        if(named){
+            auto leaders=csvRows(dir+"/named_leaders.csv");
+            auto ai=csvRows(dir+"/ai_review.csv");
+            if(leaders.size()!=N+1 || ai.size()!=N)throw runtime_error("Missing private data");
+            for(int i=0;i<=N;i++){
+                const Row &r=leaders[i];
+                if(r.size()!=9 || r[0]!=(i<N?yr(i):"all"))throw runtime_error("Invalid private data");
+                namesByYear[i]={r[1],r[3],r[5],r[7],stoi(r[2]),stoi(r[4]),stoi(r[6]),stoi(r[8])};
+                if(i==N)break;
+                if(stoi(r[2])!=y[i].rs || stoi(r[4])!=y[i].os || stoi(r[8])!=y[i].ps)
+                    throw runtime_error("The named leaders disagree with the yearly totals");
+                const Row &a=ai[i];
+                if(a.size()<6 || a[0]!=yr(i))throw runtime_error("Review data is incomplete");
+                reviews[i]={stoi(a[1]),stoi(a[2]),stoi(a[3]),stoi(a[4]),stoi(a[5])};
+            }
+        }
         for(auto& r:csvRows(dir+"/languages.csv")){
             auto &item=y[stoi(r[0])-2017];
             item.langs[r[1]]=stoi(r[2]);
@@ -70,10 +94,12 @@ struct Decade:Canvas {
     }
     double share(int i,string name) {return at(y[i].langs,name)/double(max(1,y[i].commits));}
     void frame(){
-        const double z[]={0,6,16,32,42,54,64,72,82,90};
+        const double z[]={0,6,16,32,42,54,64,72,named?78.:82.,named?84.:90.,90};
         const string parts[]={"Prologue","Annual activity","Primary languages","Commit mix",
-                              "Files changed","Projects","Collaboration","This year","Epilogue"};
-        int a=0;while(a<8&&t>=z[a+1])++a;
+                              "Files changed","Projects","Collaboration","This year",
+                              named?"AI reviews":"Epilogue","Epilogue"};
+        int segments=named?10:9;
+        int a=0;while(a<segments-1&&t>=z[a+1])++a;
         opacity=smooth(90,89.16,t);
         V p={104,82};
         line(p+V{0,-14},p+V{0,14},mint,1,3.5);
@@ -81,11 +107,16 @@ struct Decade:Canvas {
         for(auto v:{V{0,-14},V{0,14},V{19,-13}}){dot(p+v,6,mint);dot(p+v,2.5,ink);}
         text("GitHub",147,94,35,paper,fontBold,0,-1);
         caption("/ 2017 – 2026",302,92,mint);
+        if(named){
+            ring({859,76},9,gold,.9,3);
+            rect(846,76,26,20,gold);dot({859,85},3,ink);
+            caption("Private copy",893,92,gold,0,1,22);
+        }
         caption("Through "+dayname(y[9].end)+" 2026",1820,92,mist,1);
         double enter=gate(z[a]-.1,z[a+1]+.1,t,.29);
         caption(pad(a+1),99,1001,mint,0,enter);
         caption(parts[a],187,1001,mist,0,enter);
-        for(int j=0;j<9;++j){
+        for(int j=0;j<segments;++j){
             double x=710+12.5*z[j],w=(z[j+1]-z[j])*12.5-13;
             rect(x,990,w,3,mist,.2);
             rect(x,990,w*ramp(z[j],z[j+1],t),3,mint);
@@ -364,9 +395,145 @@ struct Decade:Canvas {
         text("One shared PR per account, even with multiple reviews or comments.",960,943,30,mist,fontRegular,.5,-.2);
         opacity=1;
     }
+    // Measure the actual glyphs. A private name is never truncated or printed to the log.
+    void fitted(const string &label,double x,double y,double maxWidth,double size,Color c,
+                double alpha=1,double align=0,const char *face=fontRegular) {
+        double actual=text(label,0,0,size,c,face,0,-.36,0);
+        if(actual>maxWidth)size=floor(size*maxWidth/(actual+1));
+        if(size<22)throw runtime_error("Private label needs a wider layout");
+        if(text(label,x,y,size,c,face,align,-.36,alpha)>maxWidth+1)
+            throw runtime_error("A label would exceed its column");
+    }
+    void namedProjects() {
+        if(t<54||t>=64)return;
+        opacity=gate(54,64,t,.45);
+        text("My busiest projects",96,231,82,paper,fontBold,0,-3.9);
+        caption("Year",102,308,mist,0,1,21);
+        caption("Repository",244,308,mint,0,1,22);
+        caption("Organization",886,308,purple,0,1,22);
+        caption("Private repository",1327,308,blue,0,1,22);
+        for(int i=0;i<=N;++i) {
+            double row=364+49*i+(i==N?22:0);
+            double a=ease(54.06+.127*i,54.86+.127*i,t);
+            bool all=i==N;
+            if(all)line({101,row-45},{1816,row-45},mist,.5*a,1.5);
+            text(all?"Total":yr(i),102,row,all?29:30,all?gold:mist,mono,0,-1,a);
+            auto cell=[&](const string& label,int value,double x,double end,Color c) {
+                fitted(label,x,row,end-x-94,all?28:29,paper,a);
+                if(value)text(num(value),end,row,30,c,fontBold,1,-1,a);
+            };
+            auto &r=namesByYear[i];
+            cell(r.repo,r.repoScore,244,826,mint);
+            cell(r.org,r.orgScore,886,1268,purple);
+            cell(r.privateRepo,r.privateScore,1327,1817,blue);
+        }
+        text("First two columns count profile credits. Private projects count non-merge commits.",103,945,29,mist,fontRegular,0,-.2);
+        opacity=1;
+    }
+    void namedPartners(){
+        if(t<64||t>=72)return;
+        opacity=gate(64,72,t,.44);
+        text("Who joined my PRs?",96,231,83,paper,fontBold,0,-4);
+        caption("Year",104,312,mist,0,1,22);
+        caption("Most shared PRs",253,312,gold,0,1,22);
+        caption("Participating accounts",958,312,mint,0,1,22);
+        int maxN=max(1,y[highPartner].people);
+        for(int i=0;i<=N;i++) {
+            double a=ease(64.08+.123*i,64.87+.123*i,t);
+            auto &r=namesByYear[i];
+            double row=367+48.5*i+(i==N?22:0);
+            if(i==N)line({101,row-46},{855,row-46},mist,.55*a);
+            text(i==N?"Total":yr(i),104,row,30,i==N?gold:mist,mono,0,-1,a);
+            fitted(r.partner,253,row,498,31,paper,a);
+            if(r.partnerScore)text(num(r.partnerScore),852,row,32,gold,fontBold,1,-1,a);
+        }
+        V last{};
+        for(int i=0;i<N;i++){
+            double a=ease(64.33+.245*i,65.37+.245*i,t);
+            V p={974+i*90.,778-335.*a*y[i].people/maxN};
+            if(i){
+                vector<V> segment;
+                for(int k=0;k<=36;k++){
+                    double f=k/36.;
+                    segment.push_back({lerp1(last.x,p.x,f),lerp1(last.y,p.y,smooth(0,1,f))});
+                }
+                path(segment,mint,.14*a,14);path(segment,mint,.9*a,3);
+            }
+            last=p;
+            line({p.x,799},p,mist,.2*a);
+            dot(p,8,mint,a);glow(p,46,mint,.22*a);
+            text(num(y[i].people),p.x,p.y-27,33,paper,fontBold,.5,-1,a);
+            text("’"+yr(i).substr(2),p.x,854,28,mist,mono,.5);
+        }
+        text("One credit per PR I opened that year and the account reviewed or commented on that year. Bots excluded.",
+             102,946,28,mist,fontRegular,0,-.24);
+        opacity=1;
+    }
+    void namedCurrent(){
+        if(t<72||t>=78)return;
+        opacity=gate(72,78,t,.43);
+        auto &r=namesByYear[9];
+        text("2026",92,295,140,paper,fontBold,0,-7);
+        text("in focus",475,290,96,mint,fontItalic,0,-4);
+        string labels[]={"Repository","Organization","Private repo","PR partner"};
+        string values[]={r.repo,r.org,r.privateRepo,r.partner};
+        string units[]={"credits","credits","commits","shared PRs"};
+        int scores[]={r.repoScore,r.orgScore,r.privateScore,r.partnerScore};
+        Color cols[]={mint,purple,blue,gold};
+        for(int j=0;j<4;j++){
+            double x=298+j*441;
+            double s=ease(72.04+.265*j,73.12+.265*j,t);
+            caption(labels[j],x,394,cols[j],.5,s,24);
+            V center={x,596};
+            for(int k=0;k<112;k++){
+                double angle=tau*.75*k/111.+.75*pi;
+                V u=polar(angle);
+                double radius=145+5*sin(k*.24+3*t);
+                line(center+u*radius,center+u*(radius+14+6*cos(angle*13+2*t)),
+                     cols[j],s*(k<111*s?1:.08),3.2);
+            }
+            text(num(scores[j]),x,614,86,cols[j],fontBold,.5,-4,s);
+            text(units[j],x,669,33,paper,fontItalic,.5,-1,s);
+            auto slash=values[j].find('/');
+            if((j==0||j==2)&&slash!=string::npos){
+                fitted(values[j].substr(0,slash+1),x,813,398,30,mist,s,.5);
+                fitted(values[j].substr(slash+1),x,863,401,37,paper,s,.5,fontBold);
+            }else fitted(values[j],x,838,397,38,paper,s,.5,fontBold);
+        }
+        opacity=1;
+    }
+    void aiReviews(){
+        if(t<78||t>=84)return;
+        opacity=gate(78,84,t,.38);
+        text("AI reviews on my PRs",94,246,85,paper,fontBold,0,-3.9);
+        caption("Reviewed PRs",101,362,mist);
+        caption("Copilot",511,362,mint);
+        caption("CodeRabbit",834,362,purple);
+        caption("Combined reach",1240,362,gold);
+        for(int i=0;i<2;i++){
+            auto &r=reviews[8+i];
+            double a=ease(78.14+i*.32,79.05+i*.32,t),base=510+201*i;
+            text(yr(8+i),101,base,75,paper,fontBold,0,-3,a);
+            text(num(r.copilot),511,base,78,mint,fontBold,0,-3,a);
+            text(num(r.rabbit),834,base,78,purple,fontBold,0,-3,a);
+            string interval=num(r.lower)+(r.lower==r.upper?"":"–"+num(r.upper));
+            double w=text(interval,1240,base,78,gold,fontBold,0,-3,a);
+            text("of "+num(r.prs),1262+w,base,43,paper,fontRegular,0,-1,a);
+            if(r.prs){
+                double ratio=1679./r.prs*a;
+                rect(103,base+45,1679,9,mist,.16*a);
+                rect(103,base+45,ratio*r.lower,9,mint,a);
+                rect(103+ratio*r.lower,base+45,ratio*(r.upper-r.lower),9,purple,a);
+            }
+        }
+        text("The tools may have reviewed the same PR. Reviews do not measure AI-written code.",
+             103,891,33,mist,fontRegular,0,-.4);
+        opacity=1;
+    }
     void closing(){
-        if(t<82)return;
-        opacity=gate(82,89.97,t,.63);
+        double start=named?84:82;
+        if(t<start)return;
+        opacity=gate(start,89.97,t,.63);
         auto top=ordered(y[9].langs);
         string lead=top.front();
         int since=9;
@@ -397,14 +564,17 @@ struct Decade:Canvas {
         t=n/double(FPS);
         begin();
         for(int yy=180;yy<962;yy+=90)for(int x=60;x<W;x+=90)dot({double(x),double(yy)},1.1,mist,.11);
-        opening();activity();race();streams();files();leaders();partners();current();closing();frame();
+        opening();activity();race();streams();files();
+        if(named){namedProjects();namedPartners();namedCurrent();aiReviews();}
+        else {leaders();partners();current();}
+        closing();frame();
     }
 };
 
 int main(int argc,char**argv){
-    if(argc!=2)return 1;
+    if(argc!=2 && !(argc==3 && string(argv[2])=="--private"))return 1;
     try{
-        Decade film(argv[1]);
+        Decade film(argv[1],argc==3);
         for(int n=0;n<FPS*90;n++){
             film.draw(n);
             if(fwrite(film.pixels.data(),1,film.pixels.size(),stdout)!=film.pixels.size())return 2;
