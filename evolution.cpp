@@ -47,14 +47,17 @@ struct Decade:Canvas {
         int repoScore,orgScore,privateScore,partnerScore;
     };
     struct Review { int prs,copilot,rabbit,lower,upper; };
-    bool named;
+    bool named,profile;
+    vector<Row> credits;
+    int signedCount=0, ownCount=0, signedYear=0, ownYear=0;
+    string rate;
     Leader namesByYear[N+1]{};
     Review reviews[N]{};
     Counts edits;
     vector<string> codes;
     int peak=0,highJulia=0,highPartner=0,sum=0;
     double t=0;
-    explicit Decade(string dir,bool showNames):named(showNames){
+    explicit Decade(string dir,bool showNames,bool publicFilm):named(showNames),profile(publicFilm){
         auto annual=csvRows(dir+"/film.csv");
         if(annual.size()!=N)throw runtime_error("Expected ten complete annual data rows");
         for(int i=0;i<N;i++){
@@ -69,8 +72,12 @@ struct Decade:Canvas {
             if(y[i].people>y[highPartner].people)highPartner=i;
         }
         if(named){
-            auto leaders=csvRows(dir+"/named_leaders.csv");
-            auto ai=csvRows(dir+"/ai_review.csv");
+            auto leaders=csvRows(dir+(profile?"/public_leaders.csv":"/named_leaders.csv"));
+            auto ai=csvRows(dir+(profile?"/signatures.csv":"/ai_review.csv"));
+            if(profile){
+                credits=csvRows(dir+"/tools.csv");
+                if(credits.size()!=3)throw runtime_error("Expected three tools");
+            }
             if(leaders.size()!=N+1 || ai.size()!=N)throw runtime_error("Missing private data");
             for(int i=0;i<=N;i++){
                 const Row &r=leaders[i];
@@ -80,6 +87,13 @@ struct Decade:Canvas {
                 if(stoi(r[2])!=y[i].rs || stoi(r[4])!=y[i].os || stoi(r[8])!=y[i].ps)
                     throw runtime_error("The named leaders disagree with the yearly totals");
                 const Row &a=ai[i];
+                if(profile){
+                    if(a.size()!=4||a[0]!=yr(i))throw runtime_error("Invalid signature data");
+                    ownYear=stoi(a[1]); ownCount+=ownYear;
+                    signedYear=stoi(a[2]); signedCount+=signedYear;
+                    rate=a[3];
+                    continue;
+                }
                 if(a.size()<6 || a[0]!=yr(i))throw runtime_error("Review data is incomplete");
                 reviews[i]={stoi(a[1]),stoi(a[2]),stoi(a[3]),stoi(a[4]),stoi(a[5])};
             }
@@ -94,10 +108,10 @@ struct Decade:Canvas {
     }
     double share(int i,string name) {return at(y[i].langs,name)/double(max(1,y[i].commits));}
     void frame(){
-        const double z[]={0,6,16,32,42,54,64,72,named?78.:82.,named?84.:90.,90};
+        const double z[]={0,6,16,32,42,54,64,72,named?78.:82.,profile?85.5:named?84.:90.,90};
         const string parts[]={"Prologue","Annual activity","Primary languages","Commit mix",
                               "Files changed","Projects","Collaboration","This year",
-                              named?"AI reviews":"Epilogue","Epilogue"};
+                              profile?"AI credits":named?"AI reviews":"Epilogue","Epilogue"};
         int segments=named?10:9;
         int a=0;while(a<segments-1&&t>=z[a+1])++a;
         opacity=smooth(90,89.16,t);
@@ -107,7 +121,7 @@ struct Decade:Canvas {
         for(auto v:{V{0,-14},V{0,14},V{19,-13}}){dot(p+v,6,mint);dot(p+v,2.5,ink);}
         text("GitHub",147,94,35,paper,fontBold,0,-1);
         caption("/ 2017 – 2026",302,92,mint);
-        if(named){
+        if(named&&!profile){
             ring({859,76},9,gold,.9,3);
             rect(846,76,26,20,gold);dot({859,85},3,ink);
             caption("Private copy",893,92,gold,0,1,22);
@@ -409,7 +423,7 @@ struct Decade:Canvas {
         opacity=gate(54,64,t,.45);
         text("My busiest projects",96,231,82,paper,fontBold,0,-3.9);
         caption("Year",102,308,mist,0,1,21);
-        caption("Repository",244,308,mint,0,1,22);
+        caption(profile?"Public repository":"Repository",244,308,mint,0,1,22);
         caption("Organization",886,308,purple,0,1,22);
         caption("Private repository",1327,308,blue,0,1,22);
         for(int i=0;i<=N;++i) {
@@ -435,7 +449,7 @@ struct Decade:Canvas {
         opacity=gate(64,72,t,.44);
         text("Who joined my PRs?",96,231,83,paper,fontBold,0,-4);
         caption("Year",104,312,mist,0,1,22);
-        caption("Most shared PRs",253,312,gold,0,1,22);
+        caption(profile?"PR partner · alias":"Most shared PRs",253,312,gold,0,1,22);
         caption("Participating accounts",958,312,mint,0,1,22);
         int maxN=max(1,y[highPartner].people);
         for(int i=0;i<=N;i++) {
@@ -502,6 +516,36 @@ struct Decade:Canvas {
         }
         opacity=1;
     }
+    void signatures(){
+        if(t<78||t>=85.5)return;
+        opacity=gate(78,85.5,t,.4);
+        text("AI credits in my commits",96,241,86,paper,fontBold,0,-4);
+        double enter=ease(78.05,79.05,t);
+        caption("2017 – 2026",104,367,mist);
+        double w=text(num(int(round(enter*signedCount))),93,599,224,mint,fontBold,0,-11,enter);
+        text("of "+num(ownCount),127+w,591,53,paper,fontRegular,0,-1,enter);
+        text("commits credit an AI tool",104,673,42,paper,fontItalic,0,-1,enter);
+        line({848,329},{848,693},mist,.22,2);
+        Color palette[]={mint,purple,blue};
+        for(int i=0;i<3;++i){
+            auto &c=credits[i];
+            int count=stoi(c.at(3));
+            double a=ease(78.12+.24*i,79.08+.24*i,t),base=382+i*130;
+            text(c.at(0),930,base,48,paper,fontBold,0,-1.4,a);
+            text(c.at(2)+"   /   "+c.at(1),930,base+47,30,mist,fontRegular,0,-.2,a);
+            text(num(count),1816,base+21,70,palette[i],fontBold,1,-2,a);
+            for(int j=0;j<count;++j)
+                rect(1395+j*11,base-25,7,43,palette[i],a*ease(0,1,a*count-j));
+        }
+        double a=ease(79.05,79.85,t);
+        line({102,755},{1816,755},mist,.35*a,2);
+        text("2026",102,865,64,gold,fontBold,0,-2,a);
+        text(num(signedYear)+" of "+num(ownYear)+" commits",409,862,52,paper,fontRegular,0,-1,a);
+        text(rate,1817,868,81,gold,fontBold,1,-3,a);
+        text("Only explicit credits on commits I authored are counted. Uncredited assistance is invisible here.",
+             103,946,29,mist,fontRegular,0,-.2,a);
+        opacity=1;
+    }
     void aiReviews(){
         if(t<78||t>=84)return;
         opacity=gate(78,84,t,.38);
@@ -531,7 +575,7 @@ struct Decade:Canvas {
         opacity=1;
     }
     void closing(){
-        double start=named?84:82;
+        double start=profile?85.5:named?84:82;
         if(t<start)return;
         opacity=gate(start,89.97,t,.63);
         auto top=ordered(y[9].langs);
@@ -565,16 +609,16 @@ struct Decade:Canvas {
         begin();
         for(int yy=180;yy<962;yy+=90)for(int x=60;x<W;x+=90)dot({double(x),double(yy)},1.1,mist,.11);
         opening();activity();race();streams();files();
-        if(named){namedProjects();namedPartners();namedCurrent();aiReviews();}
+        if(named){namedProjects();namedPartners();namedCurrent();if(profile)signatures();else aiReviews();}
         else {leaders();partners();current();}
         closing();frame();
     }
 };
 
 int main(int argc,char**argv){
-    if(argc!=2 && !(argc==3 && string(argv[2])=="--private"))return 1;
+    if(argc!=2 && !(argc==3 && (string(argv[2])=="--private" || string(argv[2])=="--profile")))return 1;
     try{
-        Decade film(argv[1],argc==3);
+        Decade film(argv[1],argc==3,argc==3 && string(argv[2])=="--profile");
         for(int n=0;n<FPS*90;n++){
             film.draw(n);
             if(fwrite(film.pixels.data(),1,film.pixels.size(),stdout)!=film.pixels.size())return 2;

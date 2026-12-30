@@ -1,5 +1,11 @@
 # Year in Code
 
+## Public profile edition
+
+Run `python3 -B profile_film.py "$DECADE_RUN" "$AUDIT_RUN"` with a completed decade run and a completed commit-attribution archive. This offline command builds a separate 90-second profile movie. It validates the inputs against both manifests before rendering. Repository names need a public visibility record, and named organizations must own a public repository in the snapshot. The audit inventory can veto a repository that became private. Visibility is evaluated at snapshot time. The renderer uses only aliases for private projects and PR partners.
+
+The AI scene counts personal primary-author commits across affiliated repositories, deduplicated by SHA, and distinguishes coauthor trailers from explicit content declarations. This layout is designed for the 2017–2026 snapshot. Inspect the output before publishing. The command does not upload anything. Use `gh-attach` on the public film only.
+
 ## Private replay with repository and account names
 
 Use `python3 -B evolution.py --private` with an existing completed decade cache. Select a particular saved run with `--cache`. This mode verifies the cached CSVs and soundtrack against the original manifest, refuses live collection and keeps the original export intact. It creates a separate owner-only run under `/Users/Shared/Codex`. The ordinary film keeps its masked labels.

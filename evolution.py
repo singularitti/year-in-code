@@ -125,6 +125,12 @@ def render(dest,private=False):
         trends.named_leaders(dest/'inputs',out)
         ai_review.write_report(dest/'inputs',out)
     explorer.build(dest/'inputs',out/'explorer.html')
+    encode(dest, movie, renderer, encoder)
+    return annual
+
+
+def encode(dest, movie, renderer, encoder):
+    out=dest/'outputs'
     subprocess.run(COMPILE,cwd=dest,check=True)
     media=dest/'build/encoding.mp4'
     if (out/movie).exists():
@@ -156,7 +162,6 @@ def render(dest,private=False):
            s.get('sample_rate','1920x1080')) for s in streams])
     media.rename(out/movie)
     print('Verified both streams.',flush=True)
-    return annual
 
 
 def document(dest,origin,private=False):
